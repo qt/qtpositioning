@@ -1,10 +1,10 @@
 dependencies:
   ../tqtc-qtbase:
-    ref: bed049c389c559726fc70f3a7eb5255769ee1f01
+    ref: b11de01825ea31b68d9c4c4b3e13257050132b27
     required: true
   ../tqtc-qtdeclarative:
-    ref: f1f31da44ce4eb1576ad00028bf14b1b5f0eb91f
+    ref: 028e73608f9f5d1125fdf68299fc1e8f2a0a2431
     required: false
   ../tqtc-qtserialport:
-    ref: 46ce270f1d0da648e0145c2ef7136e6349ff7f8c
+    ref: 1a3a4372d245afd793daa4ff461803befacb0618
     required: false
