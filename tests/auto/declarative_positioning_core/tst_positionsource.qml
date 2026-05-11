@@ -356,7 +356,7 @@ TestCase {
     property bool activeSetter: false
     property string nameSetter: "test.source"
     property int updateIntervalSetter: 200
-    property int preferredMethodsSetter: PositionSource.NonSatellitePositioningMethods
+    property var preferredMethodsSetter: PositionSource.NonSatellitePositioningMethods
 
     PositionSource {
         id: sourceWithBindings
