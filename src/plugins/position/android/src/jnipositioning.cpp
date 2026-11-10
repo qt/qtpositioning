@@ -231,7 +231,7 @@ namespace AndroidPositioning {
         return ret;
     }
 
-    QGeoPositionInfo positionInfoFromJavaLocation(const jobject &location, bool useAltConverter)
+    QGeoPositionInfo positionInfoFromJavaLocation(const jobject &location, PositionOptions opts)
     {
         QGeoPositionInfo info;
 
@@ -247,6 +247,9 @@ namespace AndroidPositioning {
         // altitude
         jboolean attributeExists = jniObject.callMethod<jboolean>("hasAltitude");
         if (attributeExists) {
+            // set the type without checking the value (this is the default)
+            if (opts & PositionOption::ReportAltitudeType)
+                coordinate.setAltitudeType(QGeoCoordinate::AltitudeType::WGS84);
             const jdouble value = jniObject.callMethod<jdouble>("getAltitude");
             if (!qFuzzyIsNull(value))
                 coordinate.setAltitude(value);
@@ -256,12 +259,17 @@ namespace AndroidPositioning {
         // In API Level 35 (and potentially later), it's automatically added
         // to the location object, so we need to use it *only* when the user
         // set the relevant plugin parameter.
+        const bool useAltConverter = opts & PositionOption::UseAltitudeConverter;
         if (useAltConverter && QNativeInterface::QAndroidApplication::sdkVersion() >= 34) {
             attributeExists = jniObject.callMethod<jboolean>("hasMslAltitude");
             if (attributeExists) {
                 const jdouble value = jniObject.callMethod<jdouble>("getMslAltitudeMeters");
-                if (!qFuzzyIsNull(value))
+                if (!qFuzzyIsNull(value)) {
                     coordinate.setAltitude(value);
+                    // only update the type if we actually updated the value
+                    if (opts & PositionOption::ReportAltitudeType)
+                        coordinate.setAltitudeType(QGeoCoordinate::AltitudeType::MSL);
+                }
             }
         }
 
@@ -372,7 +380,7 @@ namespace AndroidPositioning {
     }
 
     QGeoPositionInfo lastKnownPosition(bool fromSatellitePositioningMethodsOnly,
-                                       bool useAltitudeConverter)
+                                       PositionOptions opts)
     {
         QJniEnvironment env;
         if (!env.jniEnv())
@@ -385,6 +393,7 @@ namespace AndroidPositioning {
         if (!hasPositioningPermissions(accuracy))
             return {};
 
+        const bool useAltitudeConverter = opts & PositionOption::UseAltitudeConverter;
         QJniObject locationObj = QJniObject::callStaticMethod<jobject>(
                 positioningClass(), lastKnownPositionMethodId, fromSatellitePositioningMethodsOnly,
                 useAltitudeConverter);
@@ -392,7 +401,7 @@ namespace AndroidPositioning {
         if (location == nullptr)
             return QGeoPositionInfo();
 
-        const QGeoPositionInfo info = positionInfoFromJavaLocation(location, useAltitudeConverter);
+        const QGeoPositionInfo info = positionInfoFromJavaLocation(location, opts);
 
         return info;
     }
@@ -433,10 +442,15 @@ namespace AndroidPositioning {
             if (!hasPositioningPermissions(accuracy))
                 return QGeoPositionInfoSource::AccessError;
 
+            const auto opts =
+                    AndroidPositioning::createPositionOptions(source->preferredAltitudeType(),
+                                                              source->useAltitudeConverter());
+            const bool useAltitudeConverter = opts & PositionOption::UseAltitudeConverter;
+
             int errorCode = QJniObject::callStaticMethod<jint>(
                     positioningClass(), startUpdatesMethodId, androidClassKey,
                     positioningMethodToInt(preferredMethods),
-                    source->updateInterval(), source->useAltitudeConverter());
+                    source->updateInterval(), useAltitudeConverter);
             switch (errorCode) {
             case 0:
             case 1:
@@ -472,10 +486,15 @@ namespace AndroidPositioning {
             if (!hasPositioningPermissions(accuracy))
                 return QGeoPositionInfoSource::AccessError;
 
+            const auto opts =
+                    AndroidPositioning::createPositionOptions(source->preferredAltitudeType(),
+                                                              source->useAltitudeConverter());
+            const bool useAltitudeConverter = opts & PositionOption::UseAltitudeConverter;
+
             int errorCode = QJniObject::callStaticMethod<jint>(
                     positioningClass(), requestUpdateMethodId, androidClassKey,
                     positioningMethodToInt(preferredMethods),
-                    timeout, source->useAltitudeConverter());
+                    timeout, useAltitudeConverter);
             switch (errorCode) {
             case 0:
             case 1:
@@ -549,6 +568,23 @@ namespace AndroidPositioning {
 
         return permitted;
     }
+
+    PositionOptions createPositionOptions(QGeoCoordinate::AltitudeType prefAltType,
+                                          bool useAltConverter)
+    {
+        PositionOptions opts;
+        if (prefAltType != QGeoCoordinate::AltitudeType::Unknown) {
+            // preferred altitude type overrides plugin parameter
+            opts |= PositionOption::ReportAltitudeType;
+            if (prefAltType == QGeoCoordinate::AltitudeType::MSL)
+                opts |= PositionOption::UseAltitudeConverter;
+        } else if (useAltConverter) {
+            // do not report altitude type, use plugin parameter
+            opts |= PositionOption::UseAltitudeConverter;
+        }
+        return opts;
+    }
+
 }
 
 static void positionUpdated(JNIEnv *env, jobject thiz, QtJniTypes::Location location,
@@ -563,9 +599,11 @@ static void positionUpdated(JNIEnv *env, jobject thiz, QtJniTypes::Location loca
         return;
     }
 
-    const bool useAltitudeConverter = source->useAltitudeConverter();
+    const AndroidPositioning::PositionOptions opts =
+            AndroidPositioning::createPositionOptions(source->preferredAltitudeType(),
+                                                      source->useAltitudeConverter());
     QGeoPositionInfo info =
-            AndroidPositioning::positionInfoFromJavaLocation(location.object(), useAltitudeConverter);
+            AndroidPositioning::positionInfoFromJavaLocation(location.object(), opts);
 
     //we need to invoke indirectly as the Looper thread is likely to be not the same thread
     if (!isSingleUpdate)

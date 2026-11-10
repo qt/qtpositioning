@@ -33,6 +33,12 @@ QGeoPositionInfoSourceAndroid::QGeoPositionInfoSourceAndroid(const QVariantMap &
     m_regularUpdatesTimer.setSingleShot(false);
     connect(&m_regularUpdatesTimer, &QTimer::timeout, this,
             &QGeoPositionInfoSourceAndroid::regularUpdatesTimeout);
+
+    connect(this, &QGeoPositionInfoSource::preferredAltitudeTypeChanged,
+            this, [this]() {
+        if (updatesRunning)
+            reconfigureRunningSystem();
+    });
 }
 
 QGeoPositionInfoSourceAndroid::~QGeoPositionInfoSourceAndroid()
@@ -64,8 +70,10 @@ void QGeoPositionInfoSourceAndroid::setUpdateInterval(int msec)
 
 QGeoPositionInfo QGeoPositionInfoSourceAndroid::lastKnownPosition(bool fromSatellitePositioningMethodsOnly) const
 {
-    return AndroidPositioning::lastKnownPosition(fromSatellitePositioningMethodsOnly,
-                                                 useAltitudeConverter());
+    using namespace AndroidPositioning;
+    const PositionOptions opts = createPositionOptions(preferredAltitudeType(),
+                                                       useAltitudeConverter());
+    return AndroidPositioning::lastKnownPosition(fromSatellitePositioningMethodsOnly, opts);
 }
 
 QGeoPositionInfoSource::PositioningMethods QGeoPositionInfoSourceAndroid::supportedPositioningMethods() const

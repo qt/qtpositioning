@@ -54,6 +54,11 @@ It means that \l {QGeoPositionInfoSource::}{lastKnownPosition()} requests \e may
 execute longer when this feature is enabled, because the method is synchronous.
 Other position update requests are not affected.
 
+Starting from Qt 6.13, the preferred altitude type can also be configured with
+\l QGeoPositionInfoSource::setPreferredAltitudeType(). If an altitude type other
+than \l {QGeoCoordinate::}{AltitudeType::Unknown} is passed to that method, it
+overrides the plugin parameter.
+
 \section1 Examples
 
 The following examples show how to create an \b android \l PositionSource from

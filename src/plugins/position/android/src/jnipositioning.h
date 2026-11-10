@@ -10,12 +10,22 @@
 
 namespace AndroidPositioning
 {
+    enum class PositionOption : quint8
+    {
+        UseAltitudeConverter = 0x01,
+        ReportAltitudeType = 0x02,
+    };
+    Q_DECLARE_FLAGS(PositionOptions, PositionOption)
+
+    PositionOptions createPositionOptions(QGeoCoordinate::AltitudeType prefAltType,
+                                          bool useAltConverter);
+
     int registerPositionInfoSource(QObject *obj);
     void unregisterPositionInfoSource(int key);
 
     QGeoPositionInfoSource::PositioningMethods availableProviders();
     QGeoPositionInfo lastKnownPosition(bool fromSatellitePositioningMethodsOnly,
-                                       bool useAltitudeConverter);
+                                       PositionOptions opts);
 
     QGeoPositionInfoSource::Error startUpdates(int androidClassKey);
     void stopUpdates(int androidClassKey);
