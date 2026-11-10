@@ -482,19 +482,34 @@ HRESULT QGeoPositionInfoSourceWinRT::onPositionChanged(IGeolocator *locator, IPo
     DOUBLE lon = pos.Longitude;
     DOUBLE alt = pos.Altitude;
 
-    bool altitudeAvailable = false;
+    const bool fallbackBehavior = preferredAltitudeType() == QGeoCoordinate::AltitudeType::Unknown;
+    QGeoCoordinate::AltitudeType altitudeType = QGeoCoordinate::AltitudeType::Unknown;
     ComPtr<IGeoshape> shape;
     hr = point.As(&shape);
     if (SUCCEEDED(hr) && shape) {
         AltitudeReferenceSystem altitudeSystem;
         hr = shape->get_AltitudeReferenceSystem(&altitudeSystem);
-        if (SUCCEEDED(hr) && altitudeSystem == AltitudeReferenceSystem_Geoid)
-            altitudeAvailable = true;
+        if (SUCCEEDED(hr)) {
+            switch (altitudeSystem) {
+            case AltitudeReferenceSystem_Geoid:
+                altitudeType = QGeoCoordinate::AltitudeType::MSL;
+                break;
+            case AltitudeReferenceSystem_Ellipsoid:
+                // previously we didn't report WGS coordinates at all
+                if (!fallbackBehavior)
+                    altitudeType = QGeoCoordinate::AltitudeType::WGS84;
+                break;
+            default:
+                break;
+            }
+        }
     }
-    if (altitudeAvailable)
-        currentInfo.setCoordinate(QGeoCoordinate(lat, lon, alt));
-    else
-        currentInfo.setCoordinate(QGeoCoordinate(lat, lon));
+    QGeoCoordinate coordinate = altitudeType != QGeoCoordinate::AltitudeType::Unknown
+            ? QGeoCoordinate(lat, lon, alt)
+            : QGeoCoordinate(lat, lon);
+    if (!fallbackBehavior)
+        coordinate.setAltitudeType(altitudeType);
+    currentInfo.setCoordinate(coordinate);
 
     DOUBLE accuracy;
     hr = coord->get_Accuracy(&accuracy);
