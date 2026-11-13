@@ -27,6 +27,8 @@ class Q_POSITIONING_EXPORT QGeoCoordinate
     Q_PROPERTY(double longitude READ longitude WRITE setLongitude)
     Q_PROPERTY(double altitude READ altitude WRITE setAltitude)
     Q_PROPERTY(bool isValid READ isValid)
+    Q_PROPERTY(AltitudeType altitudeType READ altitudeType WRITE setAltitudeType
+               REVISION(6, 13))
 
 public:
 
@@ -45,6 +47,13 @@ public:
         DegreesMinutesSecondsWithHemisphere
     };
     Q_ENUM(CoordinateFormat)
+
+    enum class AltitudeType {
+        Unknown,
+        MSL,
+        WGS84,
+    };
+    Q_ENUM(AltitudeType)
 
     QGeoCoordinate();
     QGeoCoordinate(double latitude, double longitude);
@@ -78,6 +87,9 @@ public:
 
     void setAltitude(double altitude);
     double altitude() const;
+
+    void setAltitudeType(AltitudeType type);
+    AltitudeType altitudeType() const;
 
     Q_INVOKABLE qreal distanceTo(const QGeoCoordinate &other) const;
     Q_INVOKABLE qreal azimuthTo(const QGeoCoordinate &other) const;

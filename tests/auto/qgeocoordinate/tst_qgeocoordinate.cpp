@@ -27,6 +27,12 @@ static const QGeoCoordinate SOUTH_POLE(-90, 0);
 
 static const QChar DEGREES_SYMB(0x00B0);
 
+static QGeoCoordinate withAltitudeType(QGeoCoordinate c, QGeoCoordinate::AltitudeType type)
+{
+    c.setAltitudeType(type);
+    return c;
+}
+
 
 QByteArray tst_qgeocoordinate_debug;
 
@@ -64,6 +70,9 @@ private slots:
         QGeoCoordinate c;
         QVERIFY(!c.isValid());
         QCOMPARE(c, QGeoCoordinate());
+        QCOMPARE(c.altitudeType(), QGeoCoordinate::AltitudeType::Unknown);
+        QCOMPARE(QGeoCoordinate(1, 2).altitudeType(), QGeoCoordinate::AltitudeType::Unknown);
+        QCOMPARE(QGeoCoordinate(1, 2, 3).altitudeType(), QGeoCoordinate::AltitudeType::Unknown);
     }
 
     void constructor_lat_long()
@@ -324,6 +333,18 @@ private slots:
                 << QGeoCoordinate(-90, 0) << QGeoCoordinate(-90, 45) << true;
         QTest::newRow("zero coordinate equals almost zero")
                 << QGeoCoordinate(0, 0, 0) << QGeoCoordinate(1.0e-30, 1.0e-30, 0) << true;
+        QTest::newRow("same altitude type is equal")
+                << withAltitudeType(QGeoCoordinate(1, 2, 3), QGeoCoordinate::AltitudeType::MSL)
+                << withAltitudeType(QGeoCoordinate(1, 2, 3), QGeoCoordinate::AltitudeType::MSL)
+                << true;
+        QTest::newRow("MSL != WGS84")
+                << withAltitudeType(QGeoCoordinate(1, 2, 3), QGeoCoordinate::AltitudeType::MSL)
+                << withAltitudeType(QGeoCoordinate(1, 2, 3), QGeoCoordinate::AltitudeType::WGS84)
+                << false;
+        QTest::newRow("Unknown != WGS84")
+                << QGeoCoordinate(1, 2, 3)
+                << withAltitudeType(QGeoCoordinate(1, 2, 3), QGeoCoordinate::AltitudeType::WGS84)
+                << false;
     }
 
     void type()
@@ -444,6 +465,38 @@ private slots:
         QCOMPARE(c2, c);
     }
     void altitude_data() { addDataValues(Altitude); }
+
+    void altitudeType()
+    {
+        QGeoCoordinate c(1, 2, 3);
+        QCOMPARE(c.altitudeType(), QGeoCoordinate::AltitudeType::Unknown);
+
+        c.setAltitudeType(QGeoCoordinate::AltitudeType::MSL);
+        QCOMPARE(c.altitudeType(), QGeoCoordinate::AltitudeType::MSL);
+        // the altitude value is not affected
+        QCOMPARE(c.altitude(), 3.0);
+
+        // setting the altitude does not reset the type
+        c.setAltitude(4.0);
+        QCOMPARE(c.altitudeType(), QGeoCoordinate::AltitudeType::MSL);
+
+        // copies share the type, but modifying the copy detaches
+        QGeoCoordinate c2 = c;
+        QCOMPARE(c2.altitudeType(), QGeoCoordinate::AltitudeType::MSL);
+        QCOMPARE(c2, c);
+        c2.setAltitudeType(QGeoCoordinate::AltitudeType::WGS84);
+        QCOMPARE(c2.altitudeType(), QGeoCoordinate::AltitudeType::WGS84);
+        QCOMPARE(c.altitudeType(), QGeoCoordinate::AltitudeType::MSL);
+        QCOMPARE_NE(c2, c);
+
+        c2.setAltitudeType(QGeoCoordinate::AltitudeType::Unknown);
+        QCOMPARE(c2.altitudeType(), QGeoCoordinate::AltitudeType::Unknown);
+
+        // atDistanceAndAzimuth() preserves the type
+        const QGeoCoordinate moved = c.atDistanceAndAzimuth(1000.0, 45.0, 10.0);
+        QCOMPARE(moved.altitudeType(), QGeoCoordinate::AltitudeType::MSL);
+        QCOMPARE(moved.altitude(), 14.0);
+    }
 
     void distanceTo()
     {
@@ -888,7 +941,9 @@ private slots:
         QDataStream in(&ba, QIODevice::ReadOnly);
         QGeoCoordinate inCoord;
         in >> inCoord;
+        QCOMPARE(in.status(), QDataStream::Ok);
         QCOMPARE(inCoord, c);
+        QCOMPARE(inCoord.altitudeType(), c.altitudeType());
     }
 
     void datastream_data()
@@ -899,6 +954,54 @@ private slots:
         QTest::newRow("valid lat, long") << BRISBANE;
         QTest::newRow("valid lat, long, alt") << QGeoCoordinate(-1, -1, -1);
         QTest::newRow("valid lat, long, alt again") << QGeoCoordinate(1, 1, 1);
+        QTest::newRow("MSL altitude")
+                << withAltitudeType(QGeoCoordinate(1, 2, 3), QGeoCoordinate::AltitudeType::MSL);
+        QTest::newRow("WGS84 altitude")
+                << withAltitudeType(QGeoCoordinate(1, 2, 3), QGeoCoordinate::AltitudeType::WGS84);
+        QTest::newRow("WGS84 type without altitude")
+                << withAltitudeType(QGeoCoordinate(1, 2), QGeoCoordinate::AltitudeType::WGS84);
+    }
+
+    void datastreamOldVersion()
+    {
+        // Streams older than Qt 6.13 do not contain the altitude type
+        const QGeoCoordinate c =
+                withAltitudeType(QGeoCoordinate(1, 2, 3), QGeoCoordinate::AltitudeType::MSL);
+
+        QByteArray ba;
+        {
+            QDataStream out(&ba, QIODevice::WriteOnly);
+            out.setVersion(QDataStream::Qt_6_10);
+            out << c;
+        }
+        QCOMPARE(ba.size(), qsizetype(3 * sizeof(double)));
+
+        QDataStream in(&ba, QIODevice::ReadOnly);
+        in.setVersion(QDataStream::Qt_6_10);
+        // the altitude type of the target should be reset
+        QGeoCoordinate inCoord =
+                withAltitudeType(QGeoCoordinate(), QGeoCoordinate::AltitudeType::WGS84);
+        in >> inCoord;
+        QCOMPARE(in.status(), QDataStream::Ok);
+        QCOMPARE(inCoord.altitudeType(), QGeoCoordinate::AltitudeType::Unknown);
+        QCOMPARE(inCoord, QGeoCoordinate(1, 2, 3));
+    }
+
+    void datastreamInvalidAltitudeType()
+    {
+        QByteArray ba;
+        {
+            QDataStream out(&ba, QIODevice::WriteOnly);
+            out.setVersion(QDataStream::Qt_6_13);
+            out << 1.0 << 2.0 << 3.0 << 42;
+        }
+
+        QDataStream in(&ba, QIODevice::ReadOnly);
+        in.setVersion(QDataStream::Qt_6_13);
+        QGeoCoordinate inCoord;
+        in >> inCoord;
+        QCOMPARE(in.status(), QDataStream::ReadCorruptData);
+        QCOMPARE(inCoord.altitudeType(), QGeoCoordinate::AltitudeType::Unknown);
     }
 
     void debug()
@@ -970,6 +1073,14 @@ private slots:
 
         QVERIFY(north1 == north2);
         QVERIFY(south1 == south2);
+
+        const QGeoCoordinate c(1, 2, 3);
+        auto unknownType = qHash(c);
+        auto mslType = qHash(withAltitudeType(c, QGeoCoordinate::AltitudeType::MSL));
+        auto wgs84Type = qHash(withAltitudeType(c, QGeoCoordinate::AltitudeType::WGS84));
+        QCOMPARE_NE(unknownType, mslType);
+        QCOMPARE_NE(unknownType, wgs84Type);
+        QCOMPARE_NE(mslType, wgs84Type);
     }
 };
 

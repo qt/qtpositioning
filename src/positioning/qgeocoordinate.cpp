@@ -9,6 +9,7 @@
 #include <QHash>
 #include <QDataStream>
 #include <QDebug>
+#include <QtCore/qmetaobject.h> // for QMetaEnum
 #include <QMetaType>
 #include <qnumeric.h>
 #include <qmath.h>
@@ -30,7 +31,8 @@ QGeoCoordinatePrivate::QGeoCoordinatePrivate(const QGeoCoordinatePrivate &other)
     : QSharedData(other),
       lat(other.lat),
       lng(other.lng),
-      alt(other.alt)
+      alt(other.alt),
+      altType(other.altType)
 {}
 
 QGeoCoordinatePrivate::~QGeoCoordinatePrivate()
@@ -72,6 +74,11 @@ QGeoMercatorCoordinatePrivate::~QGeoMercatorCoordinatePrivate()
     another on \l {http://en.wikipedia.org/wiki/Geodetic_system}{geodetic systems}
     including WGS84.
 
+    The altitude can be measured from different reference surfaces, for
+    example from the mean sea level (MSL) or from the WGS84 reference
+    ellipsoid. Use altitudeType() to find out which reference surface is used
+    for the altitude value, if it is known.
+
     Azimuth in this context is equivalent to a compass bearing based on true north.
 
     This class is also accessible in QML as \l[QML]{geoCoordinate}.
@@ -98,6 +105,30 @@ QGeoMercatorCoordinatePrivate::~QGeoMercatorCoordinatePrivate()
     \value DegreesMinutesSecondsWithHemisphere Returns a string representation of the coordinates in degrees-minutes-seconds format, using 'N', 'S', 'E' or 'W' to indicate the hemispheres of the coordinates.
 
     \sa toString()
+*/
+
+/*!
+    \enum QGeoCoordinate::AltitudeType
+    \since 6.13
+
+    Defines the reference surface from which the \l altitude is measured.
+
+    \value Unknown The reference surface of the altitude is not known. This
+           is the default value.
+    \value MSL The altitude is measured above the mean sea level (MSL). The
+           mean sea level is usually approximated by a geoid model, such as
+           EGM96 or EGM2008, so this altitude is also known as orthometric
+           height.
+    \value WGS84 The altitude is measured above the
+           \l {http://en.wikipedia.org/wiki/World_Geodetic_System}{WGS84}
+           reference ellipsoid. This altitude is also known as ellipsoidal
+           height.
+
+    Not all platforms provide information about the reference surface of the
+    altitude. In such cases the coordinates reported by the positioning
+    sources will have the altitude type set to \c Unknown.
+
+    \sa altitudeType(), setAltitudeType()
 */
 
 /*!
@@ -142,12 +173,27 @@ QGeoMercatorCoordinatePrivate::~QGeoMercatorCoordinatePrivate()
 
     The property is undefined (\l {qQNaN()}) if the altitude has not been set.
 
-    See altitude() for more details on the altitude reference.
+    Use altitudeType() to determine the reference surface from which the
+    altitude is measured.
 
     While this property is introduced in Qt 5.5, the related accessor functions
     exist since the first version of this class.
 
     \since 5.5
+*/
+
+/*!
+    \property QGeoCoordinate::altitudeType
+    \brief This property holds the type of the altitude.
+    \since 6.13
+
+    The altitude type specifies the reference surface from which the
+    \l altitude is measured.
+
+    The default value is
+    \l {QGeoCoordinate::AltitudeType}{AltitudeType::Unknown}.
+
+    \sa AltitudeType
 */
 
 /*!
@@ -198,10 +244,12 @@ QGeoCoordinate::QGeoCoordinate(double latitude, double longitude)
     is not between -180 to 180 inclusive, none of the values are set and
     the type() will be QGeoCoordinate::InvalidCoordinate.
 
-    Note that \a altitude is specified in meters. See altitude() for more
-    details on the altitude reference.
+    Note that \a altitude specifies the altitude in meters. The altitude type
+    of the constructed coordinate is
+    \l {QGeoCoordinate::AltitudeType}{AltitudeType::Unknown}. Use
+    setAltitudeType() to specify the reference surface of the altitude.
 
-    \sa isValid()
+    \sa isValid(), setAltitudeType()
 */
 QGeoCoordinate::QGeoCoordinate(double latitude, double longitude, double altitude)
         : d(new QGeoCoordinatePrivate)
@@ -267,19 +315,25 @@ QT_DEFINE_QSDP_SPECIALIZATION_DTOR(QGeoCoordinatePrivate)
 /*!
     \fn bool QGeoCoordinate::operator==(const QGeoCoordinate &lhs, const QGeoCoordinate &rhs)
 
-    Returns \c true if the latitude, longitude and altitude of the \a lhs
-    coordinate are the same as those of the \a rhs coordinate. Otherwise
-    returns \c false.
+    Returns \c true if the latitude, longitude, altitude and altitude type of
+    the \a lhs coordinate are the same as those of the \a rhs coordinate.
+    Otherwise returns \c false.
 
     The longitude will be ignored if the latitude is +/- 90 degrees.
+
+    \note Since Qt 6.13, the \l {altitudeType()}{altitude type} is also
+    taken into account if the coordinates have altitude.
 */
 
 /*!
     \fn bool QGeoCoordinate::operator!=(const QGeoCoordinate &lhs, const QGeoCoordinate &rhs)
 
-    Returns \c true if latitude, longitude, or altitude of the \a lhs
-    coordinate are not identical to those of the \a rhs coordinate. Otherwise
-    returns \c false.
+    Returns \c true if latitude, longitude, altitude, or altitude type of the
+    \a lhs coordinate are not identical to those of the \a rhs coordinate.
+    Otherwise returns \c false.
+
+    \note Since Qt 6.13, the \l {altitudeType()}{altitude type} is also
+    taken into account if the coordinates have altitude.
 */
 
 /*!
@@ -384,16 +438,16 @@ void QGeoCoordinate::setLongitude(double longitude)
             reference ellipsoid. This is also known as ellipsoidal height.
     \endlist
 
-    QGeoCoordinate does not store which reference surface the altitude is
-    measured from. If the application creates the coordinate, the application
-    defines the meaning of the altitude. If the coordinate comes from a
-    \l QGeoPositionInfoSource, the reference surface depends on the backend
-    that provides the position updates, as shown in the following table.
+    Use altitudeType() to determine the reference surface from which the
+    altitude is measured. By default, \l {QGeoCoordinate::AltitudeType}
+    {AltitudeType::Unknown} is used, in which case the reference surface
+    depends on the backend that provides the position updates, as shown in
+    the following table.
 
     \table
     \header
         \li Backend
-        \li Altitude type
+        \li Default altitude type
         \li Comment
     \row
         \li \l {Qt Positioning Android plugin}{android}
@@ -423,7 +477,7 @@ void QGeoCoordinate::setLongitude(double longitude)
     altitude. The underlying platform APIs do not specify it, and it can
     depend on the actual source of the position data.
 
-    \sa setAltitude(), type(), {Qt Positioning Plugins}
+    \sa setAltitude(), type(), altitudeType(), {Qt Positioning Plugins}
 */
 double QGeoCoordinate::altitude() const
 {
@@ -431,15 +485,50 @@ double QGeoCoordinate::altitude() const
 }
 
 /*!
-    Sets the altitude to \a altitude, in meters.
+    Sets the altitude (in meters) to \a altitude.
 
-    See altitude() for more details on the altitude reference.
+    Use setAltitudeType() to specify the reference surface of the altitude.
 
-    \sa altitude()
+    \sa altitude(), setAltitudeType()
 */
 void QGeoCoordinate::setAltitude(double altitude)
 {
     d->alt = altitude;
+}
+
+/*!
+    \since 6.13
+
+    Returns the altitude type of this coordinate. The altitude type specifies
+    the reference surface from which the altitude() is measured.
+
+    The default value is
+    \l {QGeoCoordinate::AltitudeType}{AltitudeType::Unknown}.
+
+    \sa setAltitudeType(), altitude()
+*/
+QGeoCoordinate::AltitudeType QGeoCoordinate::altitudeType() const
+{
+    return d->altType;
+}
+
+/*!
+    \since 6.13
+
+    Sets the altitude type of this coordinate to \a type.
+
+    The altitude type specifies the reference surface from which the
+    altitude() is measured.
+
+    \note This function does not convert the altitude value. It only changes
+    the reference surface that the current altitude value is assumed to be
+    measured from.
+
+    \sa altitudeType(), setAltitude()
+*/
+void QGeoCoordinate::setAltitudeType(AltitudeType type)
+{
+    d->altType = type;
 }
 
 /*!
@@ -549,7 +638,9 @@ QGeoCoordinate QGeoCoordinate::atDistanceAndAzimuth(qreal distance, qreal azimut
     QGeoCoordinatePrivate::atDistanceAndAzimuth(*this, distance, azimuth,
                                                 &resultLon, &resultLat);
     double resultAlt = d->alt + distanceUp;
-    return QGeoCoordinate(resultLat, QLocationUtils::wrapLong(resultLon), resultAlt);
+    QGeoCoordinate result(resultLat, QLocationUtils::wrapLong(resultLon), resultAlt);
+    result.d->altType = d->altType;
+    return result;
 }
 
 /*!
@@ -703,13 +794,17 @@ bool QGeoCoordinate::equals(const QGeoCoordinate &lhs, const QGeoCoordinate &rhs
                         || QtPrivate::fuzzyCompare(lhs.d->lat, rhs.d->lat);
     bool lngEqual = (qIsNaN(lhs.d->lng) && qIsNaN(rhs.d->lng))
                         || QtPrivate::fuzzyCompare(lhs.d->lng, rhs.d->lng);
-    bool altEqual = (qIsNaN(lhs.d->alt) && qIsNaN(rhs.d->alt))
-                        || QtPrivate::fuzzyCompare(lhs.d->alt, rhs.d->alt);
+
+    const bool altitudesUndefined = qIsNaN(lhs.d->alt) && qIsNaN(rhs.d->alt);
+    bool altEqual = altitudesUndefined || QtPrivate::fuzzyCompare(lhs.d->alt, rhs.d->alt);
 
     if (!qIsNaN(lhs.d->lat) && ((lhs.d->lat == 90.0) || (lhs.d->lat == -90.0)))
         lngEqual = true;
 
-    return (latEqual && lngEqual && altEqual);
+    // We do not compare altitude type when both altitudes are undefined.
+    bool altTypeEqual = altitudesUndefined || (lhs.d->altType == rhs.d->altType);
+
+    return (latEqual && lngEqual && altEqual && altTypeEqual);
 }
 
 QGeoCoordinate::QGeoCoordinate(QGeoCoordinatePrivate &dd):
@@ -723,6 +818,11 @@ QDebug QGeoCoordinate::debugStreaming(QDebug dbg, const QGeoCoordinate &coord)
     QDebugStateSaver saver(dbg);
     double lat = coord.latitude();
     double lng = coord.longitude();
+
+    auto altTypeToStr = [](const QGeoCoordinate &c) {
+        quint64 type = static_cast<quint64>(c.altitudeType());
+        return QMetaEnum::fromType<QGeoCoordinate::AltitudeType>().valueToKey(type);
+    };
 
     QTextStreamManipulator tsm = qSetRealNumberPrecision(11);
     dbg << tsm;
@@ -739,6 +839,10 @@ QDebug QGeoCoordinate::debugStreaming(QDebug dbg, const QGeoCoordinate &coord)
     if (coord.type() == QGeoCoordinate::Coordinate3D) {
         dbg << ", ";
         dbg << coord.altitude();
+        // Print altitude type only when it's not Unknown, to make sure that
+        // the output is backwards-compatible
+        if (coord.altitudeType() != QGeoCoordinate::AltitudeType::Unknown)
+            dbg << " " << altTypeToStr(coord);
     }
     dbg << ')';
     return dbg;
@@ -751,6 +855,10 @@ QDebug QGeoCoordinate::debugStreaming(QDebug dbg, const QGeoCoordinate &coord)
 
     Writes the given \a coordinate to the specified \a stream.
 
+    Since Qt 6.13, the \l {altitudeType()}{altitude type} is also written,
+    if the \l {QDataStream::version()}{version} of the \a stream is
+    QDataStream::Qt_6_13 or later.
+
     \sa {Serializing Qt Data Types}
 */
 
@@ -759,6 +867,8 @@ QDataStream &QGeoCoordinate::dataStreamOut(QDataStream &stream, const QGeoCoordi
     stream << coordinate.latitude();
     stream << coordinate.longitude();
     stream << coordinate.altitude();
+    if (stream.version() >= QDataStream::Qt_6_13)
+        stream << int(coordinate.altitudeType());
     return stream;
 }
 #endif
@@ -769,6 +879,12 @@ QDataStream &QGeoCoordinate::dataStreamOut(QDataStream &stream, const QGeoCoordi
 
     Reads a coordinate from the specified \a stream into the given
     \a coordinate.
+
+    Since Qt 6.13, the \l {altitudeType()}{altitude type} is also read,
+    if the \l {QDataStream::version()}{version} of the \a stream is
+    QDataStream::Qt_6_13 or later. For older stream versions the altitude type
+    of the \a coordinate is set to
+    \l {QGeoCoordinate::AltitudeType}{AltitudeType::Unknown}.
 
     \sa {Serializing Qt Data Types}
 */
@@ -782,6 +898,18 @@ QDataStream &QGeoCoordinate::dataStreamIn(QDataStream &stream, QGeoCoordinate &c
     coordinate.setLongitude(value);
     stream >> value;
     coordinate.setAltitude(value);
+
+    AltitudeType altType = AltitudeType::Unknown;
+    if (stream.version() >= QDataStream::Qt_6_13) {
+        int rawType = 0;
+        stream >> rawType;
+        if (rawType < 0 || rawType > int(AltitudeType::WGS84)) {
+            stream.setStatus(QDataStream::ReadCorruptData);
+            rawType = int(AltitudeType::Unknown);
+        }
+        altType = AltitudeType(rawType);
+    }
+    coordinate.setAltitudeType(altType);
     return stream;
 }
 #endif
@@ -799,6 +927,9 @@ size_t qHash(const QGeoCoordinate &coordinate, size_t seed)
         seed = hash(seed, coordinate.longitude());
     seed = hash(seed, coordinate.latitude());
     seed = hash(seed, coordinate.altitude());
+    // hash the altitude type only if altitude is valid
+    if (!qIsNaN(coordinate.altitude()))
+        seed = hash(seed, coordinate.altitudeType());
     return seed;
 }
 

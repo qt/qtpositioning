@@ -35,6 +35,7 @@ public:
     double lat;
     double lng;
     double alt;
+    QGeoCoordinate::AltitudeType altType = QGeoCoordinate::AltitudeType::Unknown;
 
     static void atDistanceAndAzimuth(const QGeoCoordinate &coord,
                                      qreal distance, qreal azimuth,
