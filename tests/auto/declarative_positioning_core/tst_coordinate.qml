@@ -3,7 +3,7 @@
 
 import QtQuick 2.0
 import QtTest 1.0
-import QtPositioning 6.2
+import QtPositioning
 
 Item {
     id: item
@@ -22,6 +22,13 @@ Item {
     property var tl: QtPositioning.coordinate(1, 0)
     property var br: QtPositioning.coordinate(0, 1)
     property var box: QtPositioning.rectangle(tl, br)
+
+    function coordinateWithType(lat, lon, alt, type)
+    {
+        var c = QtPositioning.coordinate(lat, lon, alt)
+        c.altitudeType = type
+        return c
+    }
 
 
     Address {
@@ -50,6 +57,7 @@ Item {
         property variant coordinate
         property int animationDuration: 100
         property var coordinateList: []
+        property var altitudeTypeList: []
         property int coordinateCount: 0
 
         CoordinateAnimation {
@@ -63,6 +71,7 @@ Item {
                 coordinateList = []
             }
             coordinateList[coordinateCount] = QtPositioning.coordinate(coordinate.latitude,coordinate.longitude)
+            altitudeTypeList[coordinateCount] = coordinate.altitudeType
             coordinateCount++
         }
 
@@ -153,7 +162,16 @@ Item {
                 { tag: "north", coord1: north, coord2: QtPositioning.coordinate(3, 0), result: true },
                 { tag: "lat,long.alt", coord1: QtPositioning.coordinate(1.1, 2.2, 3.3), coord2: QtPositioning.coordinate(1.1, 2.2, 3.3), result: true },
                 { tag: "not equal1", coord1: plusone, coord2: minusone, result: false },
-                { tag: "not equal2", coord1: plusone, coord2: north, result: false }
+                { tag: "not equal2", coord1: plusone, coord2: north, result: false },
+                { tag: "same altitude type",
+                  coord1: coordinateWithType(1, 2, 3, GeoCoordinate.MSL),
+                  coord2: coordinateWithType(1, 2, 3, GeoCoordinate.MSL), result: true },
+                { tag: "MSL vs WGS84",
+                  coord1: coordinateWithType(1, 2, 3, GeoCoordinate.MSL),
+                  coord2: coordinateWithType(1, 2, 3, GeoCoordinate.WGS84), result: false },
+                { tag: "Unknown vs WGS84",
+                  coord1: QtPositioning.coordinate(1, 2, 3),
+                  coord2: coordinateWithType(1, 2, 3, GeoCoordinate.WGS84), result: false }
             ]
         }
 
@@ -208,6 +226,45 @@ Item {
 
             var coord_30d2 = coord_30d.atDistanceAndAzimuth(200, 30)
             compare(zero.distanceTo(coord_30d2), 20200)
+
+            var mslCoord = coordinateWithType(1, 2, 3, GeoCoordinate.MSL)
+            compare(mslCoord.atDistanceAndAzimuth(1000, 45).altitudeType, GeoCoordinate.MSL)
+        }
+
+        function test_altitudeType_enum()
+        {
+            verify(GeoCoordinate.Unknown !== GeoCoordinate.MSL)
+            verify(GeoCoordinate.Unknown !== GeoCoordinate.WGS84)
+            verify(GeoCoordinate.MSL !== GeoCoordinate.WGS84)
+            // scoped access
+            compare(GeoCoordinate.AltitudeType.Unknown, GeoCoordinate.Unknown)
+            compare(GeoCoordinate.AltitudeType.MSL, GeoCoordinate.MSL)
+            compare(GeoCoordinate.AltitudeType.WGS84, GeoCoordinate.WGS84)
+        }
+
+        function test_altitudeType()
+        {
+            compare(empty.altitudeType, GeoCoordinate.Unknown)
+            compare(QtPositioning.coordinate(1, 2).altitudeType, GeoCoordinate.Unknown)
+            compare(QtPositioning.coordinate(1, 2, 3).altitudeType, GeoCoordinate.Unknown)
+
+            var c = QtPositioning.coordinate(1, 2, 3)
+
+            c.altitudeType = GeoCoordinate.MSL
+            compare(c.altitudeType, GeoCoordinate.MSL)
+            // the altitude value is not converted
+            compare(c.altitude, 3)
+
+            c.altitudeType = GeoCoordinate.WGS84
+            compare(c.altitudeType, GeoCoordinate.WGS84)
+            compare(c.altitude, 3)
+
+            // setting the altitude does not reset the type
+            c.altitude = 4
+            compare(c.altitudeType, GeoCoordinate.WGS84)
+
+            c.altitudeType = GeoCoordinate.Unknown
+            compare(c.altitudeType, GeoCoordinate.Unknown)
         }
     }
 
@@ -225,6 +282,7 @@ Item {
             coordinateAnimation.direction = CoordinateAnimation.Shortest
             coordinateItem.coordinate = QtPositioning.coordinate(50,50)
             coordinateItem.coordinateList = []
+            coordinateItem.altitudeTypeList = []
             coordinateItem.coordinateCount = 0
         }
 
@@ -374,6 +432,64 @@ Item {
             ]
         }
 
+        function test_altitude_type_animation(data)
+        {
+            const from = data.from
+            const to = data.to
+            compare(coordinateItem.altitudeTypeList.length, 0)
+            coordinateAnimation.direction = data.direction
+            coordinateAnimation.from = from
+            coordinateAnimation.to = to
+            compare(coordinateAnimation.from.altitudeType, from.altitudeType)
+            compare(coordinateAnimation.to.altitudeType, to.altitudeType)
 
+            coordinateAnimation.start()
+            tryCompare(coordinateAnimationStartSpy, "count", 1)
+            tryCompare(coordinateAnimationStopSpy, "count", 1)
+
+            var types = coordinateItem.altitudeTypeList
+            verify(types.length > 0)
+            compare(types[0], from.altitudeType)
+            compare(types[types.length - 1], to.altitudeType)
+            compare(coordinateItem.coordinate.altitudeType, to.altitudeType)
+
+            // the type switches only once, from the "from" type to the "to" type
+            var changes = 0
+            for (var i = 1; i < types.length; ++i) {
+                if (types[i] !== types[i - 1])
+                    ++changes
+            }
+            compare(changes, from.altitudeType === to.altitudeType ? 0 : 1)
+        }
+
+        function test_altitude_type_animation_data()
+        {
+            return [
+                {
+                    tag: "same type",
+                    direction: CoordinateAnimation.Shortest,
+                    from: coordinateWithType(58.0, 12.0, 10.0, GeoCoordinate.MSL),
+                    to: coordinateWithType(62.0, 24.0, 20.0, GeoCoordinate.MSL)
+                },
+                {
+                    tag: "MSL -> WGS84",
+                    direction: CoordinateAnimation.East,
+                    from: coordinateWithType(58.0, 12.0, 10.0, GeoCoordinate.MSL),
+                    to: coordinateWithType(62.0, 24.0, 20.0, GeoCoordinate.WGS84)
+                },
+                {
+                    tag: "Unknown -> WGS84",
+                    direction: CoordinateAnimation.West,
+                    from: QtPositioning.coordinate(58.0, 12.0, 10.0),
+                    to: coordinateWithType(62.0, 24.0, 20.0, GeoCoordinate.WGS84)
+                },
+                {
+                    tag: "same position, different type",
+                    direction: CoordinateAnimation.Shortest,
+                    from: coordinateWithType(58.0, 12.0, 10.0, GeoCoordinate.WGS84),
+                    to: coordinateWithType(58.0, 12.0, 10.0, GeoCoordinate.MSL)
+                },
+            ]
+        }
     }
 }

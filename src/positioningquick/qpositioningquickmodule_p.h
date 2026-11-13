@@ -41,6 +41,21 @@ struct QGeoCoordinateForeign
     QML_ADDED_IN_VERSION(5, 0)
 };
 
+// To prevent the same QGeoCoordinate type from being exported into qmltypes
+// twice for a value type and the enums. See QTBUG-115361.
+class QGeoCoordinateDerived : public QGeoCoordinate
+{
+    Q_GADGET
+};
+
+namespace QGeoCoordinateForeignNamespace
+{
+    Q_NAMESPACE
+    QML_FOREIGN_NAMESPACE(QGeoCoordinateDerived)
+    QML_NAMED_ELEMENT(GeoCoordinate)
+    QML_ADDED_IN_VERSION(6, 13)
+}
+
 struct QGeoAddressForeign
 {
     Q_GADGET

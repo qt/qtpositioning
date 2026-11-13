@@ -33,8 +33,25 @@ QT_BEGIN_NAMESPACE
     The \l{direction} property can be set to specify the direction in which the
     \l{geoCoordinate::longitude}{longitude} animation should occur.
 
+    Since Qt 6.13, the \l{geoCoordinate::altitudeType}{altitude type} of the
+    coordinates is also taken into account. The altitude type cannot be
+    interpolated, so the animated coordinate uses the altitude type of the
+    \l from coordinate during the first half of the animation, and the
+    altitude type of the \l to coordinate during the second half.
+
+    \note If the altitude types of the \l from and \l to coordinates differ,
+    the \l{geoCoordinate::altitude}{altitude} values are still interpolated
+    without any conversion between the reference surfaces.
+
     \sa {Animation and Transitions in Qt Quick}
 */
+
+static QGeoCoordinate::AltitudeType interpolatedAltitudeType(const QGeoCoordinate &from,
+                                                             const QGeoCoordinate &to,
+                                                             qreal progress)
+{
+    return progress < 0.5 ? from.altitudeType() : to.altitudeType();
+}
 
 QVariant q_coordinateInterpolator(const QGeoCoordinate &from, const QGeoCoordinate &to, qreal progress)
 {
@@ -47,6 +64,7 @@ QVariant q_coordinateInterpolator(const QGeoCoordinate &from, const QGeoCoordina
     }
 
     QGeoCoordinate result = QWebMercator::coordinateInterpolation(from, to, progress);
+    result.setAltitudeType(interpolatedAltitudeType(from, to, progress));
 
     return QVariant::fromValue(result);
 }
@@ -85,6 +103,7 @@ QVariant q_coordinateShortestInterpolator(const QGeoCoordinate &from, const QGeo
 
     QGeoCoordinate result = QWebMercator::mercatorToCoord(QDoubleVector2D(x, y));
     result.setAltitude(from.altitude() + (to.altitude() - from.altitude()) * progress);
+    result.setAltitudeType(interpolatedAltitudeType(from, to, progress));
     return QVariant::fromValue(result);
 }
 
@@ -114,6 +133,7 @@ QVariant q_coordinateEastInterpolator(const QGeoCoordinate &from, const QGeoCoor
 
     QGeoCoordinate result = QWebMercator::mercatorToCoord(QDoubleVector2D(x, y));
     result.setAltitude(from.altitude() + (to.altitude() - from.altitude()) * progress);
+    result.setAltitudeType(interpolatedAltitudeType(from, to, progress));
 
     return QVariant::fromValue(result);
 }
@@ -144,6 +164,7 @@ QVariant q_coordinateWestInterpolator(const QGeoCoordinate &from, const QGeoCoor
 
     QGeoCoordinate result = QWebMercator::mercatorToCoord(QDoubleVector2D(x, y));
     result.setAltitude(from.altitude() + (to.altitude() - from.altitude()) * progress);
+    result.setAltitudeType(interpolatedAltitudeType(from, to, progress));
 
     return QVariant::fromValue(result);
 }
@@ -179,6 +200,7 @@ void QQuickGeoCoordinateAnimation::setFrom(const QGeoCoordinate &f)
     mercator->lat = f.latitude();
     mercator->lng = f.longitude();
     mercator->alt = f.altitude();
+    mercator->altType = f.altitudeType();
     mercator->m_mercatorX = fromVector.x();
     mercator->m_mercatorY = fromVector.y();
     QGeoCoordinate from(*mercator);
@@ -202,6 +224,7 @@ void QQuickGeoCoordinateAnimation::setTo(const QGeoCoordinate &t)
     mercator->lat = t.latitude();
     mercator->lng = t.longitude();
     mercator->alt = t.altitude();
+    mercator->altType = t.altitudeType();
     mercator->m_mercatorX = toVector.x();
     mercator->m_mercatorY = toVector.y();
     QGeoCoordinate to(*mercator);

@@ -29,8 +29,10 @@ QT_BEGIN_NAMESPACE
     Hemisphere and a negative latitude indicates the Southern Hemisphere.  The \l longitude
     attribute specifies the number of decimal degrees east and west.  A positive longitude
     indicates the Eastern Hemisphere and a negative longitude indicates the Western Hemisphere.
-    The \l altitude attribute specifies the altitude in meters.  Together, these
-    attributes specify a 3-dimensional position anywhere on or near the Earth's surface.
+    The \l altitude attribute specifies the altitude in meters, and the \l altitudeType
+    attribute specifies the reference surface from which the altitude is measured, if it is
+    known.  Together, these attributes specify a 3-dimensional position anywhere on or near
+    the Earth's surface.
 
     The \l isValid attribute can be used to test if a coordinate is valid.  A coordinate is
     considered valid if it has a valid latitude and longitude.  A valid altitude is not required.
@@ -107,8 +109,32 @@ QT_BEGIN_NAMESPACE
     This property holds the altitude value (in meters).
     If the property has not been set, its default value is NaN.
 
-    For more details, including the reference surface of the altitude, see
-    \l {QGeoCoordinate::altitude()}.
+    Use the \l altitudeType property to determine the reference surface from
+    which the altitude is measured.
+
+    See \l {QGeoCoordinate::altitude()} for more details.
+*/
+
+/*!
+    \qmlproperty enumeration geoCoordinate::altitudeType
+    \since 6.13
+
+    This property holds the reference surface from which the \l altitude is
+    measured.
+
+    \value GeoCoordinate.Unknown The reference surface of the altitude is not
+           known. This is the default value.
+    \value GeoCoordinate.MSL The altitude is measured above the mean sea level
+           (MSL).
+    \value GeoCoordinate.WGS84 The altitude is measured above the WGS84
+           reference ellipsoid.
+
+    Setting this property does not convert the \l altitude value. It only
+    changes the reference surface that the current altitude value is assumed
+    to be measured from.
+
+    For more details see the \l {QGeoCoordinate::altitudeType} property and
+    the \l {QGeoCoordinate::AltitudeType} enum.
 */
 
 /*!
