@@ -41,6 +41,10 @@ Some plugins already ship with Qt. These are:
         \li Wraps Web Geolocation APIs. Available only in Qt for WebAssembly.
         Added in Qt 6.11.
     \row
+        \li \b ohos
+        \li Wraps HarmonyOS LocationKit APIs. Available only on HarmonyOS. Added
+        in Qt 6.12.
+    \row
         \li \b positionpoll
         \li A backend providing only area monitoring functionalities via polling on position updates.
 \endtable
