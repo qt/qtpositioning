@@ -37,6 +37,10 @@ Some plugins already ship with Qt. These are:
         streams from a GPS receiver to provide position updates. This plugin can
         use serial port, socket or file as a source.
     \row
+        \li \b wasm
+        \li Wraps Web Geolocation APIs. Available only in Qt for WebAssembly.
+        Added in Qt 6.11.
+    \row
         \li \b positionpoll
         \li A backend providing only area monitoring functionalities via polling on position updates.
 \endtable
