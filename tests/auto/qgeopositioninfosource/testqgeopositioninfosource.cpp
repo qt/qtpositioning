@@ -235,6 +235,40 @@ void TestQGeoPositionInfoSource::preferredPositioningMethods()
     QCOMPARE(s.preferredPositioningMethods(), 0);
 }
 
+void TestQGeoPositionInfoSource::preferredAltitudeType()
+{
+    MyPositionSource s;
+    QCOMPARE(s.preferredAltitudeType(), QGeoCoordinate::AltitudeType::Unknown);
+
+    QSignalSpy spy(&s, &MyPositionSource::preferredAltitudeTypeChanged);
+    QVERIFY(spy.isValid());
+
+    s.setPreferredAltitudeType(QGeoCoordinate::AltitudeType::MSL);
+    QCOMPARE(s.preferredAltitudeType(), QGeoCoordinate::AltitudeType::MSL);
+    QCOMPARE(spy.size(), 1);
+    QCOMPARE(spy.at(0).at(0).value<QGeoCoordinate::AltitudeType>(),
+             QGeoCoordinate::AltitudeType::MSL);
+    spy.clear();
+
+    s.setPreferredAltitudeType(QGeoCoordinate::AltitudeType::WGS84);
+    QCOMPARE(s.preferredAltitudeType(), QGeoCoordinate::AltitudeType::WGS84);
+    QCOMPARE(spy.size(), 1);
+    QCOMPARE(spy.at(0).at(0).value<QGeoCoordinate::AltitudeType>(),
+             QGeoCoordinate::AltitudeType::WGS84);
+    spy.clear();
+
+    // setting the same type does not emit the signal
+    s.setPreferredAltitudeType(QGeoCoordinate::AltitudeType::WGS84);
+    QCOMPARE(spy.size(), 0);
+
+    s.setPreferredAltitudeType(QGeoCoordinate::AltitudeType::Unknown);
+    QCOMPARE(s.preferredAltitudeType(), QGeoCoordinate::AltitudeType::Unknown);
+    QCOMPARE(spy.size(), 1);
+    QCOMPARE(spy.at(0).at(0).value<QGeoCoordinate::AltitudeType>(),
+             QGeoCoordinate::AltitudeType::Unknown);
+    spy.clear();
+}
+
 //TC_ID_3_x_1 : Create a position source with the given parent that reads from the system's default
 // sources of location data
 void TestQGeoPositionInfoSource::createDefaultSource()

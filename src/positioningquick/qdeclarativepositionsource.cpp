@@ -250,6 +250,7 @@ void QDeclarativePositionSource::tryAttach(const QString &newName, bool useFallb
         m_positionSource->setUpdateInterval(m_updateInterval);
         m_positionSource->setPreferredPositioningMethods(
             static_cast<QGeoPositionInfoSource::PositioningMethods>(int(m_preferredPositioningMethods)));
+        m_positionSource->setPreferredAltitudeType(m_preferredAltitudeType);
 
         if (m_startRequested) {
             const QGeoPositionInfo &lastKnown = m_positionSource->lastKnownPosition();
@@ -512,6 +513,51 @@ QDeclarativePositionSource::PositioningMethods QDeclarativePositionSource::prefe
             int(m_positionSource->preferredPositioningMethods()));
     }
     return m_preferredPositioningMethods;
+}
+
+/*!
+    \qmlproperty enumeration PositionSource::preferredAltitudeType
+    \since 6.13
+
+    This property holds the preferred reference surface for the altitude of
+    the reported positions.
+
+    \value GeoCoordinate.Unknown
+        No altitude type is preferred. The source reports the altitude in the
+        same way as in the previous Qt versions, and the
+        \l {geoCoordinate::altitudeType}{altitudeType} of the reported
+        coordinates is \c {GeoCoordinate.Unknown}. This is the default value.
+    \value GeoCoordinate.MSL
+        The altitude above the mean sea level (MSL) should be preferred.
+    \value GeoCoordinate.WGS84
+        The altitude above the WGS84 reference ellipsoid should be preferred.
+
+    If the source can't provide the preferred altitude, it reports the
+    altitude that it can provide. The
+    \l {geoCoordinate::altitudeType}{altitudeType} of the reported
+    coordinates always specifies the reference surface of the actually
+    reported altitude.
+
+    The sources that do not support this property ignore it.
+
+    For more details see the \l {QGeoPositionInfoSource::preferredAltitudeType}
+    property.
+*/
+
+void QDeclarativePositionSource::setPreferredAltitudeType(QGeoCoordinate::AltitudeType type)
+{
+    if (m_preferredAltitudeType == type)
+        return;
+
+    m_preferredAltitudeType = type;
+    if (m_positionSource)
+        m_positionSource->setPreferredAltitudeType(type);
+    emit preferredAltitudeTypeChanged();
+}
+
+QGeoCoordinate::AltitudeType QDeclarativePositionSource::preferredAltitudeType() const
+{
+    return m_preferredAltitudeType;
 }
 
 /*!

@@ -5,6 +5,7 @@
 #ifndef QGEOPOSITIONINFOSOURCE_H
 #define QGEOPOSITIONINFOSOURCE_H
 
+#include <QtPositioning/qgeocoordinate.h>
 #include <QtPositioning/QGeoPositionInfo>
 
 #include <QtCore/QObject>
@@ -21,6 +22,8 @@ class Q_POSITIONING_EXPORT QGeoPositionInfoSource : public QObject
     Q_PROPERTY(QString sourceName READ sourceName)
     Q_PROPERTY(PositioningMethods preferredPositioningMethods READ preferredPositioningMethods WRITE
                        setPreferredPositioningMethods BINDABLE bindablePreferredPositioningMethods)
+    Q_PROPERTY(QGeoCoordinate::AltitudeType preferredAltitudeType READ preferredAltitudeType
+                       WRITE setPreferredAltitudeType NOTIFY preferredAltitudeTypeChanged)
 
 public:
     enum Error {
@@ -51,6 +54,9 @@ public:
     PositioningMethods preferredPositioningMethods() const;
     QBindable<PositioningMethods> bindablePreferredPositioningMethods();
 
+    void setPreferredAltitudeType(QGeoCoordinate::AltitudeType type);
+    QGeoCoordinate::AltitudeType preferredAltitudeType() const;
+
     virtual QGeoPositionInfo lastKnownPosition(bool fromSatellitePositioningMethodsOnly = false) const = 0;
 
     virtual PositioningMethods supportedPositioningMethods() const = 0;
@@ -78,6 +84,7 @@ Q_SIGNALS:
     void positionUpdated(const QGeoPositionInfo &update);
     void errorOccurred(QGeoPositionInfoSource::Error);
     void supportedPositioningMethodsChanged();
+    void preferredAltitudeTypeChanged(QGeoCoordinate::AltitudeType type);
 
 protected:
     explicit QGeoPositionInfoSource(QGeoPositionInfoSourcePrivate &dd, QObject *parent);

@@ -49,6 +49,7 @@ public:
                                        QGeoPositionInfoSource::PositioningMethods, methods,
                                        &QGeoPositionInfoSourcePrivate::setPositioningMethods,
                                        QGeoPositionInfoSource::NoPositioningMethods)
+    QGeoCoordinate::AltitudeType altitudeType = QGeoCoordinate::AltitudeType::Unknown;
     QString sourceName;
 
     static QMultiHash<QString, QCborMap> plugins(bool reload = false);

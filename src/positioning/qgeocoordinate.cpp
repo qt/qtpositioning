@@ -128,7 +128,11 @@ QGeoMercatorCoordinatePrivate::~QGeoMercatorCoordinatePrivate()
     altitude. In such cases the coordinates reported by the positioning
     sources will have the altitude type set to \c Unknown.
 
-    \sa altitudeType(), setAltitudeType()
+    Use \l {QGeoPositionInfoSource::}{preferredAltitudeType} to select the
+    preferred reference surface for the altitude of the reported positions.
+
+    \sa altitudeType(), setAltitudeType(),
+        QGeoPositionInfoSource::preferredAltitudeType
 */
 
 /*!

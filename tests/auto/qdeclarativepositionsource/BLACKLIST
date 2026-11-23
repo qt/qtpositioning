@@ -50,3 +50,6 @@ qnx
 #QTBUG-101345
 [activeBindingAutomated]
 qnx
+#QTBUG-101345
+[preferredAltitudeTypePropagatedToSource]
+qnx

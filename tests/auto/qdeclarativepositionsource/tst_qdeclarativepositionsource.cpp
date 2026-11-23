@@ -25,6 +25,7 @@ private slots:
 
     void intervalOnSourceDependency();
     void preferredMethodsOnSourceDependency();
+    void preferredAltitudeTypePropagatedToSource();
 
     void updateAfterStart();
     void startAfterUpdate();
@@ -334,6 +335,30 @@ void tst_DeclarativePositionSource::preferredMethodsOnSourceDependency()
     QCOMPARE(m_positionSource->preferredPositioningMethods(),
              QDeclarativePositionSource::SatellitePositioningMethods);
     QCOMPARE(methodsSpy.size(), 3);
+}
+
+void tst_DeclarativePositionSource::preferredAltitudeTypePropagatedToSource()
+{
+    // The value set before the source is created is applied to the new source
+    m_positionSource->setName("invalid_source"); // reset the source
+    QVERIFY(!m_positionSource->positionSource());
+    m_positionSource->setPreferredAltitudeType(QGeoCoordinate::AltitudeType::WGS84);
+
+    m_positionSource->setName("test.source");
+    QVERIFY(m_positionSource->positionSource());
+    QCOMPARE(m_positionSource->positionSource()->preferredAltitudeType(),
+             QGeoCoordinate::AltitudeType::WGS84);
+
+    // The value is forwarded to the existing source
+    m_positionSource->setPreferredAltitudeType(QGeoCoordinate::AltitudeType::MSL);
+    QCOMPARE(m_positionSource->positionSource()->preferredAltitudeType(),
+             QGeoCoordinate::AltitudeType::MSL);
+
+    // The value is applied to the source created for another plugin
+    m_positionSource->setName("dummy.source");
+    QVERIFY(m_positionSource->positionSource());
+    QCOMPARE(m_positionSource->positionSource()->preferredAltitudeType(),
+             QGeoCoordinate::AltitudeType::MSL);
 }
 
 void tst_DeclarativePositionSource::updateAfterStart()

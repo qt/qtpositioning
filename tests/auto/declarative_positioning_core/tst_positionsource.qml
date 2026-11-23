@@ -3,7 +3,7 @@
 
 import QtQuick 2.0
 import QtTest 1.0
-import QtPositioning 5.14
+import QtPositioning
 
 TestCase {
     id: testCase
@@ -137,6 +137,46 @@ TestCase {
         compare(testingSource.preferredPositioningMethods, PositionSource.SatellitePositioningMethods);
         testingSource.preferredPositioningMethods = PositionSource.NonSatellitePositioningMethods;
         compare(testingSource.preferredPositioningMethods, PositionSource.NonSatellitePositioningMethods);
+    }
+
+    PositionSource { id: altitudeTypeSource; name: "test.source" }
+    SignalSpy {
+        id: altitudeTypeSpy
+        target: altitudeTypeSource
+        signalName: "preferredAltitudeTypeChanged"
+    }
+
+    PositionSource {
+        id: altitudeTypeSourceInitialized
+        name: "test.source"
+        preferredAltitudeType: GeoCoordinate.WGS84
+    }
+
+    function test_preferredAltitudeType() {
+        compare(altitudeTypeSource.preferredAltitudeType, GeoCoordinate.Unknown)
+        compare(altitudeTypeSourceInitialized.preferredAltitudeType, GeoCoordinate.WGS84)
+
+        altitudeTypeSpy.clear()
+        altitudeTypeSource.preferredAltitudeType = GeoCoordinate.MSL
+        compare(altitudeTypeSource.preferredAltitudeType, GeoCoordinate.MSL)
+        compare(altitudeTypeSpy.count, 1)
+
+        // same value - no signal
+        altitudeTypeSource.preferredAltitudeType = GeoCoordinate.MSL
+        compare(altitudeTypeSpy.count, 1)
+
+        altitudeTypeSource.preferredAltitudeType = GeoCoordinate.WGS84
+        compare(altitudeTypeSource.preferredAltitudeType, GeoCoordinate.WGS84)
+        compare(altitudeTypeSpy.count, 2)
+
+        // the value is kept when the plugin changes
+        altitudeTypeSource.name = "dummy.source"
+        compare(altitudeTypeSource.preferredAltitudeType, GeoCoordinate.WGS84)
+        compare(altitudeTypeSpy.count, 2)
+
+        altitudeTypeSource.preferredAltitudeType = GeoCoordinate.Unknown
+        compare(altitudeTypeSource.preferredAltitudeType, GeoCoordinate.Unknown)
+        compare(altitudeTypeSpy.count, 3)
     }
 
     function test_updates() {

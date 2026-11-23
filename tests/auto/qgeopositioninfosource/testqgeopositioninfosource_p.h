@@ -56,6 +56,8 @@ private slots:
 
     void preferredPositioningMethods();
 
+    void preferredAltitudeType();
+
     void createDefaultSource();
 
     void setUpdateInterval();

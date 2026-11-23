@@ -48,6 +48,9 @@ class Q_POSITIONINGQUICK_EXPORT QDeclarativePositionSource : public QObject, pub
                BINDABLE bindableSupportedPositioningMethods)
     Q_PROPERTY(PositioningMethods preferredPositioningMethods READ preferredPositioningMethods
                WRITE setPreferredPositioningMethods NOTIFY preferredPositioningMethodsChanged)
+    Q_PROPERTY(QGeoCoordinate::AltitudeType preferredAltitudeType READ preferredAltitudeType
+               WRITE setPreferredAltitudeType NOTIFY preferredAltitudeTypeChanged
+               REVISION(6, 13))
     Q_PROPERTY(SourceError sourceError READ sourceError NOTIFY sourceErrorChanged
                BINDABLE bindableSourceError)
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged BINDABLE bindableName)
@@ -82,6 +85,7 @@ public:
     void setUpdateInterval(int updateInterval);
     void setActive(bool active);
     void setPreferredPositioningMethods(PositioningMethods methods);
+    void setPreferredAltitudeType(QGeoCoordinate::AltitudeType type);
 
     QString name() const;
     void setName(const QString &name);
@@ -92,6 +96,7 @@ public:
     QDeclarativePosition *position();
     PositioningMethods supportedPositioningMethods() const;
     PositioningMethods preferredPositioningMethods() const;
+    QGeoCoordinate::AltitudeType preferredAltitudeType() const;
     SourceError sourceError() const;
     QGeoPositionInfoSource *positionSource() const;
     QQmlListProperty<QDeclarativePluginParameter> parameters();
@@ -122,6 +127,7 @@ Q_SIGNALS:
     void updateIntervalChanged();
     void supportedPositioningMethodsChanged();
     void preferredPositioningMethodsChanged();
+    Q_REVISION(6, 13) void preferredAltitudeTypeChanged();
     void sourceErrorChanged();
     void nameChanged();
     void validityChanged();
@@ -150,6 +156,7 @@ private:
 
     QGeoPositionInfoSource *m_positionSource = nullptr;
     PositioningMethods m_preferredPositioningMethods = AllPositioningMethods;
+    QGeoCoordinate::AltitudeType m_preferredAltitudeType = QGeoCoordinate::AltitudeType::Unknown;
     int m_updateInterval = 0;
     QList<QDeclarativePluginParameter *> m_parameters;
 
