@@ -459,7 +459,9 @@ void QGeoCoordinate::setLongitude(double longitude)
         \li The altitude is WGS84 by default. Starting from Android 14, the
             backend can provide the MSL altitude instead if the
             \c useMslAltitude plugin parameter is set to \c true. See
-            \l {Qt Positioning Android plugin} for more details.
+            \l {Qt Positioning Android plugin} for more details. Starting from
+            Qt 6.13 the behavior can also be controlled with the
+            \l QGeoPositionInfoSource::preferredAltitudeType property.
     \row
         \li \l {Qt Positioning Core Location plugin}{corelocation}
         \li MSL
@@ -472,16 +474,24 @@ void QGeoCoordinate::setLongitude(double longitude)
     \row
         \li winrt (Windows)
         \li MSL
-        \li The altitude is reported only if the platform states that it
-            is measured from the geoid. Otherwise, the altitude is not set.
+        \li By default, the altitude is reported only if the platform states
+            that it is measured from the geoid.
     \endtable
+
+    Starting from Qt 6.13, the preferred altitude type for these backends can
+    be controlled with the \l QGeoPositionInfoSource::preferredAltitudeType
+    property. The backends will try to report the preferred altitude type, but
+    may fall back to another altitude type if the preferred type is not
+    available. They will set altitudeType() accordingly.
 
     The other backends, such as \l {Qt Positioning GeoClue v2 plugin}{geoclue2}
     or wasm, have no reliable way to determine the type of the returned
     altitude. The underlying platform APIs do not specify it, and it can
-    depend on the actual source of the position data.
+    depend on the actual source of the position data. These backends will always
+    report \l altitudeType() as \l {QGeoCoordinate::}{AltitudeType::Unknown}.
 
-    \sa setAltitude(), type(), altitudeType(), {Qt Positioning Plugins}
+    \sa setAltitude(), type(), altitudeType(), {Qt Positioning Plugins},
+        QGeoPositionInfoSource::preferredAltitudeType
 */
 double QGeoCoordinate::altitude() const
 {
