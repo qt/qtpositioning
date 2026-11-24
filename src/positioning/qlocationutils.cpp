@@ -27,7 +27,8 @@ static double qlocationutils_nmeaDegreesToDecimal(double nmeaDegrees)
 }
 
 static void qlocationutils_readGga(QByteArrayView bv, QGeoPositionInfo *info, double uere,
-                                   bool *hasFix)
+                                   bool *hasFix,
+                                   QGeoCoordinate::AltitudeType preferredAltitudeType)
 {
     const QList<QByteArray> parts = QByteArray::fromRawData(bv.data(), bv.size()).split(',');
     QGeoCoordinate coord;
@@ -60,8 +61,25 @@ static void qlocationutils_readGga(QByteArrayView bv, QGeoPositionInfo *info, do
     if (parts.size() > 9 && !parts[9].isEmpty()) {
         bool hasAlt = false;
         double alt = parts[9].toDouble(&hasAlt);
-        if (hasAlt)
+        if (hasAlt) {
+            // Field 9 contains the altitude above MSL (geoid). Field 11
+            // contains the geoid separation, which is the height of the geoid
+            // above the WGS84 ellipsoid, so the ellipsoidal height is their sum.
+            auto altType = QGeoCoordinate::AltitudeType::MSL;
+            if (preferredAltitudeType == QGeoCoordinate::AltitudeType::WGS84
+                && parts.size() > 11 && !parts[11].isEmpty()) {
+                bool hasSeparation = false;
+                const double separation = parts[11].toDouble(&hasSeparation);
+                if (hasSeparation) {
+                    alt += separation;
+                    altType = QGeoCoordinate::AltitudeType::WGS84;
+                }
+            }
             coord.setAltitude(alt);
+            // Report type only if preferred is specified
+            if (preferredAltitudeType != QGeoCoordinate::AltitudeType::Unknown)
+                coord.setAltitudeType(altType);
+        }
     }
 
     if (coord.type() != QGeoCoordinate::InvalidCoordinate)
@@ -334,8 +352,9 @@ QGeoSatelliteInfo::SatelliteSystem QLocationUtils::getSatelliteSystemBySatellite
     return QGeoSatelliteInfo::Undefined;
 }
 
-bool QLocationUtils::getPosInfoFromNmea(QByteArrayView bv, QGeoPositionInfo *info,
-                                        double uere, bool *hasFix)
+bool QLocationUtils::getPosInfoFromNmea(QByteArrayView bv, QGeoPositionInfo *info, double uere,
+                                        QGeoCoordinate::AltitudeType preferredAltitudeType,
+                                        bool *hasFix)
 {
     if (!info)
         return false;
@@ -353,7 +372,7 @@ bool QLocationUtils::getPosInfoFromNmea(QByteArrayView bv, QGeoPositionInfo *inf
 
     switch (nmeaType) {
     case NmeaSentenceGGA:
-        qlocationutils_readGga(key, info, uere, hasFix);
+        qlocationutils_readGga(key, info, uere, hasFix, preferredAltitudeType);
         return true;
     case NmeaSentenceGSA:
         qlocationutils_readGsa(key, info, uere, hasFix);

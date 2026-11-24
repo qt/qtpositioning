@@ -882,3 +882,61 @@ void tst_QNmeaPositionInfoSource::getPositionInfoFromNmea()
     QCOMPARE_EQ(res, expectedResult);
     QCOMPARE_EQ(info, expectedPosInfo);
 }
+
+void tst_QNmeaPositionInfoSource::getPositionInfoFromNmea_altitudeType_data()
+{
+    QTest::addColumn<QByteArray>("bytes");
+    QTest::addColumn<QGeoCoordinate::AltitudeType>("preferredAltitudeType");
+    QTest::addColumn<double>("expectedAltitude");
+    QTest::addColumn<QGeoCoordinate::AltitudeType>("expectedAltitudeType");
+
+    constexpr auto Unknown = QGeoCoordinate::AltitudeType::Unknown;
+    constexpr auto MSL = QGeoCoordinate::AltitudeType::MSL;
+    constexpr auto WGS84 = QGeoCoordinate::AltitudeType::WGS84;
+
+    const auto gga = [](QLatin1StringView altitudeFields) {
+        QString sentence = u"$GPGGA,090924.000,2734.76859,S,15305.99361,E,1,04,3.5,"_s;
+        sentence += altitudeFields;
+        sentence += ",,*"_L1;
+        return QLocationTestUtils::addNmeaChecksumAndBreaks(sentence).toLatin1();
+    };
+
+    QTest::addRow("MSL")
+            << gga("49.4,M,39.2,M"_L1) << MSL << 49.4 << MSL;
+    QTest::addRow("MSL_no_separation")
+            << gga("49.4,M,,M"_L1) << MSL << 49.4 << MSL;
+    QTest::addRow("WGS84")
+            << gga("49.4,M,39.2,M"_L1) << WGS84 << 88.6 << WGS84;
+    QTest::addRow("WGS84_negative_separation")
+            << gga("49.4,M,-10.5,M"_L1) << WGS84 << 38.9 << WGS84;
+    // Fall back to MSL if the geoid separation is not available
+    QTest::addRow("WGS84_no_separation")
+            << gga("49.4,M,,M"_L1) << WGS84 << 49.4 << MSL;
+    QTest::addRow("WGS84_malformed_separation")
+            << gga("49.4,M,abc,M"_L1) << WGS84 << 49.4 << MSL;
+    // Backwards compat: Unknown uses MSL altitude, but reports Unknown type
+    QTest::addRow("Unknown")
+            << gga("49.4,M,39.2,M"_L1) << Unknown << 49.4 << Unknown;
+    // No altitude at all
+    QTest::addRow("MSL_no_altitude")
+            << gga(",M,39.2,M"_L1) << MSL << qQNaN() << Unknown;
+    QTest::addRow("WGS84_no_altitude")
+            << gga(",M,39.2,M"_L1) << WGS84 << qQNaN() << Unknown;
+}
+
+void tst_QNmeaPositionInfoSource::getPositionInfoFromNmea_altitudeType()
+{
+    QFETCH(const QByteArray, bytes);
+    QFETCH(const QGeoCoordinate::AltitudeType, preferredAltitudeType);
+    QFETCH(const double, expectedAltitude);
+    QFETCH(const QGeoCoordinate::AltitudeType, expectedAltitudeType);
+
+    TestNmeaPosInfoSource source(m_mode);
+    source.setPreferredAltitudeType(preferredAltitudeType);
+
+    QGeoPositionInfo info;
+    QVERIFY(source.getPosInfoFromNmea(bytes, info));
+    QVERIFY(info.coordinate().isValid());
+    QCOMPARE(info.coordinate().altitude(), expectedAltitude);
+    QCOMPARE(info.coordinate().altitudeType(), expectedAltitudeType);
+}

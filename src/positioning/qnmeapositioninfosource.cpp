@@ -57,8 +57,10 @@ static bool propagateCoordinate(QGeoPositionInfo &dst, const QGeoPositionInfo &s
     }
     if (qIsFinite(src.coordinate().altitude())
             && (!qIsFinite(dst.coordinate().altitude()) || force)) {
-        updated |= (c.altitude() != srcCoordinate.altitude());
+        updated |= (c.altitude() != srcCoordinate.altitude())
+                || (c.altitudeType() != srcCoordinate.altitudeType());
         c.setAltitude(src.coordinate().altitude());
+        c.setAltitudeType(srcCoordinate.altitudeType());
     }
     dst.setCoordinate(c);
     return updated;
@@ -736,6 +738,29 @@ void QNmeaPositionInfoSourcePrivate::emitUpdated(const QGeoPositionInfo &update)
     QNmeaPositionInfoSource supports reporting the accuracy of the horizontal and vertical position.
     To enable position accuracy reporting an estimate of the User Equivalent Range Error associated
     with the NMEA source must be set with setUserEquivalentRangeError().
+
+    \target nmea-altitude-type
+    \section1 Altitude type
+
+    The GGA sentence reports the altitude above Mean Sea Level (MSL). It also
+    reports the geoid separation, which is the difference between the MSL
+    and the WGS84 reference ellipsoid. This allows to calculate the altitude
+    above the WGS84 ellipsoid.
+
+    By default, QNmeaPositionInfoSource reports the MSL altitude, and sets the
+    \l {QGeoCoordinate::}{altitudeType()} of the reported coordinates to
+    \l {QGeoCoordinate::AltitudeType}{AltitudeType::Unknown} to preserve
+    backwards compatibility with previous Qt versions.
+
+    Since Qt 6.13, use setPreferredAltitudeType() to select the altitude type.
+    If the preferred altitude type is set to
+    \l {QGeoCoordinate::AltitudeType}{AltitudeType::WGS84}, and the GGA
+    sentence contains the geoid separation, the altitude above the WGS84
+    ellipsoid is reported, and the altitude type is set to
+    \l {QGeoCoordinate::AltitudeType}{AltitudeType::WGS84}. If the geoid
+    separation is not available, the MSL altitude is reported, and the
+    altitude type is set to
+    \l {QGeoCoordinate::AltitudeType}{AltitudeType::MSL}.
 */
 
 
@@ -822,7 +847,8 @@ bool QNmeaPositionInfoSource::parsePosInfoFromNmeaData(const char *data, int siz
 {
 #if QT_VERSION < QT_VERSION_CHECK(7, 0, 0)
     return QLocationUtils::getPosInfoFromNmea(QByteArrayView{data, size}, posInfo,
-                                              d->m_userEquivalentRangeError, hasFix);
+                                              d->m_userEquivalentRangeError,
+                                              preferredAltitudeType(), hasFix);
 #else
     return parsePosInfoFromNmeaData(QByteArrayView{data, size}, posInfo, hasFix);
 #endif
@@ -837,7 +863,8 @@ bool QNmeaPositionInfoSource::parsePosInfoFromNmeaData(QByteArrayView data,
                                                              posInfo, hasFix);
 #else
     return QLocationUtils::getPosInfoFromNmea(data, posInfo,
-                                              d->m_userEquivalentRangeError, hasFix);
+                                              d->m_userEquivalentRangeError,
+                                              preferredAltitudeType(), hasFix);
 #endif
 }
 

@@ -92,6 +92,9 @@ private slots:
     void getPositionInfoFromNmea_data();
     void getPositionInfoFromNmea();
 
+    void getPositionInfoFromNmea_altitudeType_data();
+    void getPositionInfoFromNmea_altitudeType();
+
 private:
     QNmeaPositionInfoSource::UpdateMode m_mode;
 };

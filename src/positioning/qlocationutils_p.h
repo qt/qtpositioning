@@ -262,9 +262,15 @@ public:
           QDateTime object will have an invalid date.
         - RMC reports date with a two-digit year so in this case the year
           is assumed to be after the year 2000.
+        - GGA sentence contains the altitude above MSL and the geoid separation
+          (difference to the WGS84 altitude). The type of the returned altitude
+          is defined by the preferredAltitudeType parameter.
+          If preferredAltitudeType is Unknown, MSL altitude is reported, but
+          altitudeType is not set.
     */
     static bool getPosInfoFromNmea(QByteArrayView bv,
                                    QGeoPositionInfo *info, double uere,
+                                   QGeoCoordinate::AltitudeType preferredAltitudeType,
                                    bool *hasFix = nullptr);
 
     /*
