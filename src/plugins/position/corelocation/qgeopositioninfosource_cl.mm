@@ -53,11 +53,22 @@ static constexpr auto kAllowAutoPause = "allowAutoPause"_L1;
     const QDateTime timeStamp = QDateTime::fromMSecsSinceEpoch(qRound64(locationTimeStamp * 1000),
                                                                QTimeZone::UTC);
 
+    const auto prefAltType = m_positionInfoSource->preferredAltitudeType();
+    // For backwards compatibility, default is MSL on Apple, so Unknown is also
+    // reported as MSL.
+    const bool useMslAltitude = prefAltType != QGeoCoordinate::AltitudeType::WGS84;
+    QGeoCoordinate coordinate(newLocation.coordinate.latitude,
+                              newLocation.coordinate.longitude,
+                              useMslAltitude ? newLocation.altitude
+                                             : newLocation.ellipsoidalAltitude);
+    if (prefAltType != QGeoCoordinate::AltitudeType::Unknown) {
+        // Report the altitude type only if preferred altitude type is specified
+        coordinate.setAltitudeType(useMslAltitude ? QGeoCoordinate::AltitudeType::MSL
+                                                  : QGeoCoordinate::AltitudeType::WGS84);
+    }
+
     // Construct position info from location data
-    QGeoPositionInfo location(QGeoCoordinate(newLocation.coordinate.latitude,
-                                             newLocation.coordinate.longitude,
-                                             newLocation.altitude),
-                                             timeStamp);
+    QGeoPositionInfo location(coordinate, timeStamp);
     if (newLocation.horizontalAccuracy >= 0)
         location.setAttribute(QGeoPositionInfo::HorizontalAccuracy, newLocation.horizontalAccuracy);
     if (newLocation.verticalAccuracy >= 0)
