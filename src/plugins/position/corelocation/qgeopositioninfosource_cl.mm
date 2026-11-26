@@ -57,21 +57,24 @@ static constexpr auto kAllowAutoPause = "allowAutoPause"_L1;
     // For backwards compatibility, default is MSL on Apple, so Unknown is also
     // reported as MSL.
     const bool useMslAltitude = prefAltType != QGeoCoordinate::AltitudeType::WGS84;
+    const bool hasAltitude = newLocation.verticalAccuracy > 0;
     QGeoCoordinate coordinate(newLocation.coordinate.latitude,
-                              newLocation.coordinate.longitude,
-                              useMslAltitude ? newLocation.altitude
-                                             : newLocation.ellipsoidalAltitude);
-    if (prefAltType != QGeoCoordinate::AltitudeType::Unknown) {
-        // Report the altitude type only if preferred altitude type is specified
-        coordinate.setAltitudeType(useMslAltitude ? QGeoCoordinate::AltitudeType::MSL
-                                                  : QGeoCoordinate::AltitudeType::WGS84);
+                              newLocation.coordinate.longitude);
+    if (hasAltitude) {
+        coordinate.setAltitude(useMslAltitude ? newLocation.altitude
+                                              : newLocation.ellipsoidalAltitude);
+        if (prefAltType != QGeoCoordinate::AltitudeType::Unknown) {
+            // Report the altitude type only if preferred altitude type is specified
+            coordinate.setAltitudeType(useMslAltitude ? QGeoCoordinate::AltitudeType::MSL
+                                                      : QGeoCoordinate::AltitudeType::WGS84);
+        }
     }
 
     // Construct position info from location data
     QGeoPositionInfo location(coordinate, timeStamp);
     if (newLocation.horizontalAccuracy >= 0)
         location.setAttribute(QGeoPositionInfo::HorizontalAccuracy, newLocation.horizontalAccuracy);
-    if (newLocation.verticalAccuracy >= 0)
+    if (newLocation.verticalAccuracy > 0) // 0 is invalid
         location.setAttribute(QGeoPositionInfo::VerticalAccuracy, newLocation.verticalAccuracy);
     if (newLocation.course >= 0) {
         location.setAttribute(QGeoPositionInfo::Direction, newLocation.course);
