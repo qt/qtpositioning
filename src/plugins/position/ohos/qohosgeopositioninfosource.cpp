@@ -146,9 +146,20 @@ std::shared_ptr<void> registerLocationChangeUpdateHandler(
                         .optEventSourceAliveCheckFunc = {},
                         .extraOnArg = std::make_optional<QNapi::ValueWrapper>(continuousLocationRequest),
                         .extraOffArg = {},
-                        .optOnCallExceptionHandler = {},
+                        .optOnCallExceptionHandler = [](const Napi::Error &error) {
+                            constexpr std::uint32_t locationServiceUnavailableErrorCode = 3301000;
+                            constexpr std::uint32_t locationSwitchOffErrorCode = 3301100;
+
+                            rethrowUnlessJsBusinessErrorIsOneOf(
+                                error,
+                                {locationSwitchOffErrorCode, locationServiceUnavailableErrorCode},
+                                "on('locationChange')");
+                        },
                     }));
         });
+
+    if (!registrationHandle)
+        return nullptr;
 
     return QtOhos::moveToSharedPtr(
         std::make_pair(sharedPositionInfoUpdateConsumer, registrationHandle));
@@ -252,8 +263,25 @@ std::shared_ptr<void> registerLocationErrorHandler(
                                 if (sharedErrorConsumer)
                                     (*sharedErrorConsumer)(locationError);
                             });
+                    },
+                    {
+                        .optEventSourceAliveCheckFunc = {},
+                        .extraOnArg = {},
+                        .extraOffArg = {},
+                        .optOnCallExceptionHandler = [](const Napi::Error &error) {
+                            constexpr std::uint32_t locationServiceUnavailableErrorCode = 3301000;
+                            constexpr std::uint32_t locationSwitchOffErrorCode = 3301100;
+
+                            rethrowUnlessJsBusinessErrorIsOneOf(
+                                error,
+                                {locationSwitchOffErrorCode, locationServiceUnavailableErrorCode},
+                                "on('locationError')");
+                        },
                     }));
             });
+
+    if (!registrationHandle)
+        return nullptr;
 
     return QtOhos::makeSharedPtrWithAttachedExtraData(registrationHandle, sharedErrorConsumer);
 }
@@ -336,14 +364,6 @@ QOhosGeoPositionInfoSource::QOhosGeoPositionInfoSource(QObject *parent)
 {
     qOhosDebug(QtForOhos) << Q_FUNC_INFO << parent;
 
-    m_locationErrorHandle = registerLocationErrorHandler(
-        this,
-        [this](LocationError error) {
-            qOhosWarning(QtForOhos)
-                << Q_FUNC_INFO << "Received error from callback:" << toStaticString(error);
-            setErrorHelper(convertLocationErrorToQtError(error));
-        });
-
     m_continuousUpdateTimeoutTimer.setSingleShot(false);
     m_continuousUpdateTimeoutTimer.setInterval(continuousUpdateTimerIntervalMs);
     QObject::connect(&m_continuousUpdateTimeoutTimer, &QTimer::timeout,
@@ -405,6 +425,8 @@ void QOhosGeoPositionInfoSource::startUpdates()
 {
     qOhosDebug(QtForOhos) << Q_FUNC_INFO;
 
+    setErrorHelper(QGeoPositionInfoSource::NoError);
+
     if (m_continuousLocationUpdatesHandle) {
         qOhosDebug(QtForOhos) << Q_FUNC_INFO << "Continuous updates already running. Ignoring";
         return;
@@ -415,6 +437,13 @@ void QOhosGeoPositionInfoSource::startUpdates()
     m_lastUpdateTime = QDateTime::currentMSecsSinceEpoch();
     m_continuousUpdateTimeoutErrorRaised = false;
 
+    m_locationErrorHandle = registerLocationErrorHandler(
+        this,
+        [this](LocationError error) {
+            qOhosWarning(QtForOhos)
+                << Q_FUNC_INFO << "Received error from callback:" << toStaticString(error);
+            setErrorHelper(convertLocationErrorToQtError(error));
+        });
     m_continuousLocationUpdatesHandle =
         makeContinuousPositionInfoUpdateProducer(
             this, intervalMs,
@@ -422,10 +451,13 @@ void QOhosGeoPositionInfoSource::startUpdates()
             [this](const QGeoPositionInfo &positionInfo, PositioningMethods positioningMethods) {
                 updatePositionInfo(positionInfo, positioningMethods);
             });
+    if (!m_locationErrorHandle || !m_continuousLocationUpdatesHandle) {
+        stopUpdates();
+        setErrorHelper(QGeoPositionInfoSource::ClosedError);
+        return;
+    }
 
     m_continuousUpdateTimeoutTimer.start();
-
-    setErrorHelper(QGeoPositionInfoSource::NoError);
 }
 
 void QOhosGeoPositionInfoSource::continuousUpdateTimeout()
@@ -444,6 +476,7 @@ void QOhosGeoPositionInfoSource::stopUpdates()
     qOhosDebug(QtForOhos) << Q_FUNC_INFO;
 
     m_continuousLocationUpdatesHandle.reset();
+    m_locationErrorHandle.reset();
     m_continuousUpdateTimeoutTimer.stop();
 }
 

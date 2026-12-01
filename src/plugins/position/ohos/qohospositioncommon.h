@@ -8,12 +8,17 @@
 #include <QtCore/private/qnapi_p.h>
 #include <QtCore/qtimer.h>
 #include <memory>
+#include <vector>
 
 QT_BEGIN_NAMESPACE
 
 QNapi::Object getGeoLocationManagerObject(QOhosJsState &jsState);
 
 bool checkLocationOrApproximatelyLocationPermissionGranted();
+
+void rethrowUnlessJsBusinessErrorIsOneOf(
+    const Napi::Error &error, const std::vector<std::uint32_t> &suppressedErrorCodes,
+    const char *callerContextName);
 
 std::unique_ptr<QTimer> makeSingleShotUpdateTimeoutTimer(
     int timeoutMs, std::function<void()> timeoutCallback);
