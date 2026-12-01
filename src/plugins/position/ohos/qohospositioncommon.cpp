@@ -3,8 +3,10 @@
 
 #include "qohospositioncommon.h"
 #include <QtCore/private/qohoscommon_p.h>
+#include <QtCore/private/qohoslogger_p.h>
 #include <QtCore/qcoreapplication.h>
 #include <QtCore/qpermissions.h>
+#include <algorithm>
 
 QT_BEGIN_NAMESPACE
 
@@ -20,6 +22,20 @@ bool checkLocationOrApproximatelyLocationPermissionGranted()
 
     QLocationPermission perm;
     return qApp->checkPermission(perm) == Qt::PermissionStatus::Granted;
+}
+
+void rethrowUnlessJsBusinessErrorIsOneOf(
+    const Napi::Error &error, const std::vector<std::uint32_t> &suppressedErrorCodes,
+    const char *callerContextName)
+{
+    const auto optErrorCode = QtOhos::tryExtractErrorInfoFromJsError(error.Value()).optCode;
+    const auto matchedErrorCodeIt = std::find(
+        suppressedErrorCodes.begin(), suppressedErrorCodes.end(), optErrorCode);
+    if (matchedErrorCodeIt == suppressedErrorCodes.end())
+        throw;
+
+    qOhosPrintfWarning(
+        "%s: ignored expected JS business error %u", callerContextName, *matchedErrorCodeIt);
 }
 
 std::unique_ptr<QTimer> makeSingleShotUpdateTimeoutTimer(
