@@ -166,8 +166,25 @@ std::shared_ptr<void> registerSatelliteStatusInfoProducerConsumer(
                                 if (sharedSatelliteStatusInfoConsumer)
                                     (*sharedSatelliteStatusInfoConsumer)(satelliteInfos);
                             });
+                    },
+                    {
+                        .optEventSourceAliveCheckFunc = {},
+                        .extraOnArg = {},
+                        .extraOffArg = {},
+                        .optOnCallExceptionHandler = [](const Napi::Error &error) {
+                            constexpr std::uint32_t locationServiceUnavailableErrorCode = 3301000;
+                            constexpr std::uint32_t locationSwitchOffErrorCode = 3301100;
+
+                            rethrowUnlessJsBusinessErrorIsOneOf(
+                                error,
+                                {locationSwitchOffErrorCode, locationServiceUnavailableErrorCode},
+                                "on('satelliteStatusChange')");
+                        },
                     }));
         });
+
+    if (!registrationHandle)
+        return nullptr;
 
     return QtOhos::moveToSharedPtr(
         std::make_pair(registrationHandle, sharedSatelliteStatusInfoConsumer));
@@ -249,6 +266,8 @@ void QOhosGeoSatelliteInfoSource::startUpdates()
 {
     qOhosDebug(QtForOhos) << Q_FUNC_INFO;
 
+    setErrorHelper(QGeoSatelliteInfoSource::NoError);
+
     if (!checkLocationOrApproximatelyLocationPermissionGranted()) {
         qOhosWarning(QtForOhos) << Q_FUNC_INFO << "Location permission not granted. Can't start updates";
         setErrorHelper(QGeoSatelliteInfoSource::AccessError);
@@ -277,6 +296,8 @@ void QOhosGeoSatelliteInfoSource::requestUpdate(int timeout)
 {
     qOhosDebug(QtForOhos) << Q_FUNC_INFO << timeout;
 
+    setErrorHelper(QGeoSatelliteInfoSource::NoError);
+
     if (!checkLocationOrApproximatelyLocationPermissionGranted()) {
         qOhosWarning(QtForOhos) << Q_FUNC_INFO << "Location permission not granted. Can't request update";
         setErrorHelper(QGeoSatelliteInfoSource::AccessError);
@@ -290,6 +311,8 @@ void QOhosGeoSatelliteInfoSource::requestUpdate(int timeout)
 
     if (!m_updateSatelliteStatusInfoProducerHandle && !m_positionInfoSource)
         startUpdatesHelper();
+    if (!m_updateSatelliteStatusInfoProducerHandle)
+        return;
 
     m_singleUpdateTimeoutTimer = makeSingleShotUpdateTimeoutTimer(
         timeout, [this]() {
@@ -313,6 +336,11 @@ void QOhosGeoSatelliteInfoSource::startUpdatesHelper()
             this, [this](auto updatedSatelliteInfos) {
                 handleSatelliteStatusInfoUpdate(updatedSatelliteInfos);
             });
+    if (!m_updateSatelliteStatusInfoProducerHandle) {
+        m_updateTypes.clear();
+        setErrorHelper(QGeoSatelliteInfoSource::ClosedError);
+        return;
+    }
 
     m_positionInfoSource = std::unique_ptr<QGeoPositionInfoSource>(tryMakeQOhosGeoPositionInfoSource());
     if (!m_positionInfoSource)
