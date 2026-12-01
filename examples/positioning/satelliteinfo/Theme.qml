@@ -51,8 +51,8 @@ QtObject {
 
     readonly property color legendBackgroundColor: root.darkMode ? "#010c6b" : "#d9feec"
 
-    readonly property color backgroundBlurColor: root.darkMode ? Qt.rgba(0, 0, 0, 0.35)
-                                                               : Qt.rgba(0, 0, 0, 0.1)
+    readonly property color backgroundBlurColor: root.darkMode ? Color.rgba(0, 0, 0, 0.35)
+                                                               : Color.rgba(0, 0, 0, 0.1)
 
     readonly property color satelliteItemMainColor: root.darkMode ? root.almostWhiteColor
                                                                   : root.greenColor
@@ -61,19 +61,19 @@ QtObject {
     readonly property color satelliteItemBorderColor: root.darkMode ? root.almostWhiteColor
                                                                     : "#8e8e8e"
 
-    readonly property color separatorColor: Qt.rgba(root.grayColor.r,
-                                                    root.grayColor.g,
-                                                    root.grayColor.b,
-                                                    0.3)
+    readonly property color separatorColor: Color.rgba(root.grayColor.r,
+                                                       root.grayColor.g,
+                                                       root.grayColor.b,
+                                                       0.3)
     readonly property color tableSeparatorColor: root.darkMode
-                                                 ? Qt.rgba(root.lightGrayColor.r,
-                                                           root.lightGrayColor.g,
-                                                           root.lightGrayColor.b,
-                                                           0.2)
-                                                 : Qt.rgba(root.darkGrayColor.r,
-                                                           root.darkGrayColor.g,
-                                                           root.darkGrayColor.b,
-                                                           0.2)
+                                                 ? Color.rgba(root.lightGrayColor.r,
+                                                              root.lightGrayColor.g,
+                                                              root.lightGrayColor.b,
+                                                              0.2)
+                                                 : Color.rgba(root.darkGrayColor.r,
+                                                              root.darkGrayColor.g,
+                                                              root.darkGrayColor.b,
+                                                              0.2)
 
     readonly property color searchBorderColor: root.darkMode ? root.lightGrayColor
                                                              : root.grayColor

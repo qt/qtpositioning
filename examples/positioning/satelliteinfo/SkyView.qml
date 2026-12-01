@@ -49,10 +49,10 @@ Rectangle {
     Shape {
         id: rootShape
         readonly property color mainColor: Theme.textMainColor
-        readonly property color dashedColor: Qt.rgba(mainColor.r,
-                                                     mainColor.g,
-                                                     mainColor.b,
-                                                     0.5)
+        readonly property color dashedColor: Color.rgba(mainColor.r,
+                                                        mainColor.g,
+                                                        mainColor.b,
+                                                        0.5)
 
         // Circles
         component ElevationCircle: ShapePath {
@@ -109,7 +109,7 @@ Rectangle {
         component Line: ShapePath {
             id: line
             readonly property color green: Theme.greenColor
-            strokeColor: Qt.rgba(green.r, green.g, green.b, 0.5)
+            strokeColor: Color.rgba(green.r, green.g, green.b, 0.5)
             property real angle
             property real radianAngle: line.angle / 180 * Math.PI
             startX: root.centerX + root.fullRadius * Math.cos(radianAngle)
@@ -269,10 +269,10 @@ Rectangle {
 
                 readonly property color normalColor: modelData.inUse ? root.inUseColor
                                                                      : root.inViewColor
-                readonly property color selectedColor: Qt.rgba(normalColor.r,
-                                                               normalColor.g,
-                                                               normalColor.b,
-                                                               0.5)
+                readonly property color selectedColor: Color.rgba(normalColor.r,
+                                                                  normalColor.g,
+                                                                  normalColor.b,
+                                                                  0.5)
                 readonly property color centerColor: selected ? Theme.whiteColor
                                                               : Theme.blackColor
                 readonly property int normalWidth: 10
